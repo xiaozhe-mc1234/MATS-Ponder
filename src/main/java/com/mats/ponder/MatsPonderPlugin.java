@@ -1,8 +1,10 @@
 package com.mats.ponder;
+import java.util.Map;
 import net.createmod.ponder.api.registration.PonderPlugin;
 import net.createmod.ponder.api.registration.PonderSceneRegistrationHelper;
 import net.createmod.ponder.api.registration.PonderTagRegistrationHelper;
-import net.createmod.ponder.api.registration.TagBuilder;
+import net.createmod.ponder.api.registration.StoryBoardEntry;
+import net.createmod.ponder.foundation.PonderIndex;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -29,14 +31,25 @@ public class MatsPonderPlugin implements PonderPlugin {
         tag(helper, TAG_SUPP, "锦致装饰", "锦致装饰的全部可思索方块: 礼物盒、旗帜、彩旗、遮阳棚、烛台、绳索、弹射台等等", "supplementaries:globe");
         tag(helper, TAG_AMEND, "Amendments", "锦致装饰附属 Amendments 的方块: 吊顶旗帜、头颅烛台、悬挂花盆、墙上的灯笼", "amendments:skull_pile");
     }
-    private static void tag(PonderTagRegistrationHelper<ResourceLocation> helper, String id,
-                            String title, String description, String iconId) {
-        TagBuilder b = helper.registerTag(id).title(title).description(description).addToIndex();
-        ItemLike icon = item(iconId);
-        if (icon != null) {
-            b.item(icon, true, true);
+    private void tag(PonderTagRegistrationHelper<ResourceLocation> helper, String id,
+                     String title, String description, String iconId) {
+        ResourceLocation tagId = ResourceLocation.fromNamespaceAndPath(getModId(), id);
+        var components = PonderIndex.getSceneAccess().getRegisteredEntries().stream()
+            .map(Map.Entry::getValue)
+            .filter(entry -> getModId().equals(entry.getNamespace()) && entry.getTags().contains(tagId))
+            .map(StoryBoardEntry::getComponent)
+            .distinct()
+            .toList();
+        if (components.isEmpty()) {
+            return;
         }
-        b.register();
+
+        ItemLike icon = item(iconId);
+        if (icon == null) {
+            icon = BuiltInRegistries.ITEM.get(components.getFirst());
+        }
+        helper.registerTag(tagId).title(title).description(description).item(icon).addToIndex().register();
+        components.forEach(component -> helper.addTagToComponent(component, tagId));
     }
     public static ItemLike item(String id) {
         Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
